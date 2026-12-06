@@ -1,0 +1,214 @@
+{
+  "name": "LendLoop \u2014 Request & status notifications",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop-events",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "f0969619-ec9a-4b8b-93d8-417067f8649f",
+      "name": "LendLoop event webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "5a2aa094-1329-4aa3-a21d-2c6409b7647b"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const crypto = require('crypto');\nconst input = $input.first().json;\nconst headers = input.headers || {};\nconst body = input.body || {};\nconst timestamp = String(headers['x-lendloop-timestamp'] || '');\nconst signature = String(headers['x-lendloop-signature'] || '');\nconst secret = $env.LENDLOOP_WEBHOOK_SECRET;\n\nif (!secret || secret.length < 32) throw new Error('LENDLOOP_WEBHOOK_SECRET must contain at least 32 characters.');\nif (!/^\\d{10}$/.test(timestamp)) throw new Error('Missing or invalid signature timestamp.');\nif (Math.abs(Math.floor(Date.now() / 1000) - Number(timestamp)) > 300) {\n  throw new Error('Webhook timestamp is outside the five-minute replay window.');\n}\nconst expected = crypto.createHmac('sha256', secret)\n  .update(`${timestamp}.POST./webhook/lendloop-events.${JSON.stringify(body)}`)\n  .digest('hex');\nconst a = Buffer.from(expected, 'hex');\nconst b = Buffer.from(signature, 'hex');\nif (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {\n  throw new Error('Invalid LendLoop webhook signature.');\n}\nif (!body.eventId || !body.idempotencyKey || !body.recipientEmail) {\n  throw new Error('Webhook payload is missing required event fields.');\n}\nconst state = $getWorkflowStaticData('global');\nstate.processed = state.processed || {};\nif (state.processed[body.idempotencyKey] === 'sent') {\n  return [{ json: { duplicate: true, eventId: body.eventId, idempotencyKey: body.idempotencyKey } }];\n}\nreturn [{ json: { ...body, duplicate: false } }];"
+      },
+      "id": "6c99dec8-8ef0-469f-a162-ee7cf0cb5cee",
+      "name": "Verify signature and deduplicate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1cd97ff4-4d86-4b0c-9d02-351396a92dd8",
+              "leftValue": "={{ $json.duplicate }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7a168fd4-7b27-4c1f-9ff4-bfbbca0b505a",
+      "name": "Already processed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        500,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\"ok\":true,\"duplicate\":true}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "b7378e5f-ff6f-427a-a6de-6d84ace5cb5a",
+      "name": "Acknowledge duplicate",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        760,
+        -140
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{$env.LENDLOOP_FROM_EMAIL}}",
+        "toEmail": "={{$json.recipientEmail}}",
+        "subject": "={{$json.subject}}",
+        "emailFormat": "text",
+        "text": "={{$json.message}}",
+        "options": {}
+      },
+      "id": "b4b8534f-05c4-4279-ab74-7ed2416a6676",
+      "name": "Send event notification",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        760,
+        100
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const event = $('Verify signature and deduplicate').first().json;\nconst state = $getWorkflowStaticData('global');\nstate.processed = state.processed || {};\nstate.processed[event.idempotencyKey] = 'sent';\nconst keys = Object.keys(state.processed);\nif (keys.length > 1000) {\n  for (const key of keys.slice(0, keys.length - 1000)) delete state.processed[key];\n}\nreturn [{ json: { ok: true, eventId: event.eventId } }];"
+      },
+      "id": "66f3e700-4dd6-4b70-a3d8-03ad4b74f734",
+      "name": "Record delivery key",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "3a7abeb8-b1e6-4b38-8d04-b9dcadf05612",
+      "name": "Acknowledge delivery",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1240,
+        100
+      ]
+    }
+  ],
+  "connections": {
+    "LendLoop event webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify signature and deduplicate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify signature and deduplicate": {
+      "main": [
+        [
+          {
+            "node": "Already processed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Already processed?": {
+      "main": [
+        [
+          {
+            "node": "Acknowledge duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send event notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send event notification": {
+      "main": [
+        [
+          {
+            "node": "Record delivery key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record delivery key": {
+      "main": [
+        [
+          {
+            "node": "Acknowledge delivery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveExecutionProgress": true
+  },
+  "versionId": "38c62186-8bdb-4a40-9363-e4cf704f4fa3",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

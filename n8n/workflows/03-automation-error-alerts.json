@@ -1,0 +1,56 @@
+{
+  "name": "LendLoop \u2014 Automation error alerts",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "09b802fd-b1c1-4e6e-b743-8ac42e977d69",
+      "name": "Automation error trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{$env.LENDLOOP_FROM_EMAIL}}",
+        "toEmail": "={{$env.LENDLOOP_ALERT_EMAIL}}",
+        "subject": "=LendLoop automation failed: {{ $json.workflow.name }}",
+        "emailFormat": "text",
+        "text": "=A LendLoop automation workflow failed.\\n\\nWorkflow: {{ $json.workflow.name }}\\nExecution: {{ $json.execution.url }}\\nLast node: {{ $json.execution.lastNodeExecuted }}\\nError: {{ $json.execution.error.message }}\\n\\nPlease inspect the execution in n8n.",
+        "options": {}
+      },
+      "id": "3324ddf2-3483-4af1-a1fe-478ec1862005",
+      "name": "Notify workflow operator",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        260,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Automation error trigger": {
+      "main": [
+        [
+          {
+            "node": "Notify workflow operator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "68f3dbd5-b4b1-402a-9317-d3feced1fd63",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
