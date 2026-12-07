@@ -29,7 +29,7 @@ LendLoop is a neighbourhood tool-lending application built for the Fluence Full-
 
 ### Automation
 - Convex outbox events notify n8n when a borrowing request is created, approved, declined or returned.
-- HMAC-SHA256 signatures with timestamp replay protection in both directions.
+- HMAC-SHA256 signatures with timestamp replay protection in both directions. Convex verifies the exact raw request body, HTTP method and route before parsing or processing n8n requests.
 - n8n daily overdue workflow fetches overdue loans from an authenticated Convex HTTP endpoint, emails the borrower, and records an idempotent reminder writeback.
 - Convex retries failed event deliveries with bounded exponential backoff.
 - Exported workflows and setup instructions live in `n8n/`.
@@ -146,7 +146,7 @@ npm run lint
 npm run build
 ```
 
-The tests cover booking date validation, half-open date overlap behavior, HMAC integrity, method/path binding and signature expiry. The Convex functions also validate ownership, role, status transitions and date conflicts on the server.
+The tests cover booking date validation, half-open date overlap behavior, HMAC integrity, method/path binding, payload tampering and signature expiry. The Convex functions also validate ownership, role, status transitions and date conflicts on the server.
 
 ## Architecture
 

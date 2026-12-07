@@ -36,3 +36,13 @@ test("WebCrypto HTTP verifier accepts the same signed body", async () => {
   assert.equal(await verifyWebhookSignature("shared-secret", timestamp, signature, "POST", "/n8n/reminder", body), true);
   assert.equal(await verifyWebhookSignature("shared-secret", timestamp, signature, "POST", "/n8n/overdue", body), false);
 });
+
+
+test("WebCrypto verifier rejects tampered payloads and expired timestamps", async () => {
+  const timestamp = Math.floor(Date.now() / 1000).toString();
+  const body = JSON.stringify({ eventId: "evt_456", idempotencyKey: "evt_456" });
+  const signature = createWebhookSignature("shared-secret", timestamp, "POST", "/n8n/overdue", body);
+  assert.equal(await verifyWebhookSignature("shared-secret", timestamp, signature, "POST", "/n8n/overdue", `${body} `), false);
+  assert.equal(await verifyWebhookSignature("shared-secret", timestamp, signature, "POST", "/n8n/reminder", body), false);
+  assert.equal(await verifyWebhookSignature("shared-secret", String(Number(timestamp) - 301), signature, "POST", "/n8n/overdue", body), false);
+});

@@ -62,9 +62,9 @@ export const deliverEvent = internalAction({
         method: "POST",
         headers: {
           "content-type": "application/json",
-          "x-lendloop-secret": secret,
           "x-lendloop-timestamp": timestamp,
           "x-lendloop-signature": signature,
+          "x-lendloop-secret": secret,
           "idempotency-key": event.idempotencyKey,
         },
         body,

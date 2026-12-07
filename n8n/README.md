@@ -48,7 +48,21 @@ A cloud Convex deployment cannot reach `localhost:5678`. For local n8n testing, 
 3. Activate the event notification and daily overdue workflows.
 4. Confirm the event workflow's webhook URL is the production URL shown by n8n.
 
-The event workflow uses n8n workflow static data to suppress repeated event keys. Convex also stores an outbox event with a unique idempotency key and retries failed deliveries. The overdue writeback is independently idempotent in Convex (`loanId:UTC-date`). For high-volume production use, move event deduplication to a transactional external store such as PostgreSQL with a unique constraint; workflow static data is a lightweight starter mechanism, not a distributed lock.
+The event workflow uses n8n workflow static data to suppress repeated event keys. Convex also stores an outbox event with a unique idempotency key and retries failed deliveries. The overdue writeback is independently idempotent in Convex (`loanId:UTC-date`). Static workflow data is a lightweight single-instance deduplication mechanism, not a transactional distributed lock; for multi-worker or high-volume production, move event deduplication to a transactional store such as PostgreSQL with a unique constraint.
+
+## n8n Code node environment access
+
+The exported Code nodes read the shared HMAC secret from the n8n process environment. n8n 2.x blocks environment-variable access from Code nodes by default. For this self-hosted exercise instance, set `N8N_BLOCK_ENV_ACCESS_IN_NODE=false` and allow only the built-in `crypto` module. The included `docker-compose.yml` already sets both values.
+
+If you run n8n directly with npm on Windows, stop the running n8n process and start it from PowerShell with:
+
+```powershell
+$env:N8N_BLOCK_ENV_ACCESS_IN_NODE = "false"
+$env:NODE_FUNCTION_ALLOW_BUILTIN = "crypto"
+n8n start
+```
+
+Keep the n8n editor restricted to trusted administrators. Allowing Code nodes to read environment variables gives workflows access to the n8n process environment, so do not import untrusted workflows into this instance. For a larger production deployment, prefer a dedicated credential-backed signing component or isolated task runner with narrowly scoped secrets.
 
 ## HMAC protocol
 
@@ -63,6 +77,6 @@ Headers:
 - `x-lendloop-timestamp`: Unix timestamp in seconds.
 - `x-lendloop-signature`: lowercase hexadecimal HMAC-SHA256 digest.
 
-The canonical paths are `/webhook/lendloop-events`, `/n8n/overdue` and `/n8n/reminder`; the HTTP method is `POST` for each request.
+The canonical paths are `/webhook/lendloop-events`, `/n8n/overdue` and `/n8n/reminder`; the HTTP method is `POST` for each request. The inbound n8n webhook is configured to preserve the raw request body so the signature is checked against the exact bytes Convex sent, not a re-serialized JSON object.
 
 Convex rejects signatures older than five minutes. Keep `LENDLOOP_WEBHOOK_SECRET` out of browser variables and source control. The same secret must be configured in Convex and n8n.

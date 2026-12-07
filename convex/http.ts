@@ -1,31 +1,41 @@
-
 import { httpRouter } from "convex/server";
 import { env, httpAction } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { verifyWebhookSignature } from "./lib/webhookAuth";
 
 const http = httpRouter();
 
-function verifyRequest(request: Request): boolean {
+async function verifyRequest(
+  request: Request,
+  path: string,
+  rawBody: string
+): Promise<boolean> {
   const secret = env.LENDLOOP_WEBHOOK_SECRET;
-
   if (!secret || secret.length < 32) return false;
 
-  return request.headers.get("x-lendloop-secret") === secret;
+  return await verifyWebhookSignature(
+    secret,
+    request.headers.get("x-lendloop-timestamp"),
+    request.headers.get("x-lendloop-signature"),
+    request.method,
+    path,
+    rawBody
+  );
 }
 
 http.route({
   path: "/n8n/overdue",
   method: "POST",
   handler: httpAction(async (ctx, request) => {
-    if (!verifyRequest(request)) {
+    const rawBody = await request.text();
+    if (!(await verifyRequest(request, "/n8n/overdue", rawBody))) {
       return new Response("Unauthorized", { status: 401 });
     }
 
     let body: unknown;
-
     try {
-      body = await request.json();
+      body = JSON.parse(rawBody);
     } catch {
       return new Response("Invalid JSON body", { status: 400 });
     }
@@ -39,10 +49,7 @@ http.route({
       { now: Date.now() }
     );
 
-    return Response.json({
-      items: overdue,
-      count: overdue.length,
-    });
+    return Response.json({ items: overdue, count: overdue.length });
   }),
 });
 
@@ -50,14 +57,14 @@ http.route({
   path: "/n8n/reminder",
   method: "POST",
   handler: httpAction(async (ctx, request) => {
-    if (!verifyRequest(request)) {
+    const rawBody = await request.text();
+    if (!(await verifyRequest(request, "/n8n/reminder", rawBody))) {
       return new Response("Unauthorized", { status: 401 });
     }
 
     let body: unknown;
-
     try {
-      body = await request.json();
+      body = JSON.parse(rawBody);
     } catch {
       return new Response("Invalid JSON body", { status: 400 });
     }
@@ -67,16 +74,14 @@ http.route({
     }
 
     const payload = body as Record<string, unknown>;
-
     if (
       typeof payload.loanId !== "string" ||
       typeof payload.idempotencyKey !== "string" ||
       typeof payload.sentAt !== "number"
     ) {
-      return new Response(
-        "Missing loanId, idempotencyKey or sentAt",
-        { status: 400 }
-      );
+      return new Response("Missing loanId, idempotencyKey or sentAt", {
+        status: 400,
+      });
     }
 
     try {
@@ -88,16 +93,12 @@ http.route({
           sentAt: payload.sentAt,
         }
       );
-
       return Response.json({ ok: true, result });
     } catch (error) {
       return Response.json(
         {
           ok: false,
-          error:
-            error instanceof Error
-              ? error.message
-              : "Writeback failed",
+          error: error instanceof Error ? error.message : "Writeback failed",
         },
         { status: 400 }
       );

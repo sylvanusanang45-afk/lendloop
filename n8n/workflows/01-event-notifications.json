@@ -6,7 +6,9 @@
         "httpMethod": "POST",
         "path": "lendloop-events",
         "responseMode": "responseNode",
-        "options": {}
+        "options": {
+          "rawBody": true
+        }
       },
       "id": "f0969619-ec9a-4b8b-93d8-417067f8649f",
       "name": "LendLoop event webhook",
@@ -21,7 +23,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const crypto = require('crypto');\nconst input = $input.first().json;\nconst headers = input.headers || {};\nconst body = input.body || {};\nconst timestamp = String(headers['x-lendloop-timestamp'] || '');\nconst signature = String(headers['x-lendloop-signature'] || '');\nconst secret = $env.LENDLOOP_WEBHOOK_SECRET;\n\nif (!secret || secret.length < 32) throw new Error('LENDLOOP_WEBHOOK_SECRET must contain at least 32 characters.');\nif (!/^\\d{10}$/.test(timestamp)) throw new Error('Missing or invalid signature timestamp.');\nif (Math.abs(Math.floor(Date.now() / 1000) - Number(timestamp)) > 300) {\n  throw new Error('Webhook timestamp is outside the five-minute replay window.');\n}\nconst expected = crypto.createHmac('sha256', secret)\n  .update(`${timestamp}.POST./webhook/lendloop-events.${JSON.stringify(body)}`)\n  .digest('hex');\nconst a = Buffer.from(expected, 'hex');\nconst b = Buffer.from(signature, 'hex');\nif (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {\n  throw new Error('Invalid LendLoop webhook signature.');\n}\nif (!body.eventId || !body.idempotencyKey || !body.recipientEmail) {\n  throw new Error('Webhook payload is missing required event fields.');\n}\nconst state = $getWorkflowStaticData('global');\nstate.processed = state.processed || {};\nif (state.processed[body.idempotencyKey] === 'sent') {\n  return [{ json: { duplicate: true, eventId: body.eventId, idempotencyKey: body.idempotencyKey } }];\n}\nreturn [{ json: { ...body, duplicate: false } }];"
+        "jsCode": "const crypto = require('crypto');\nconst input = $input.first();\nconst headers = input.json.headers || {};\nconst rawBase64 = input.binary?.data?.data;\nif (!rawBase64) throw new Error('Raw webhook body is missing; enable Raw Body on the Webhook node.');\nconst rawBody = Buffer.from(rawBase64, 'base64').toString('utf8');\nlet body;\ntry { body = JSON.parse(rawBody); } catch { throw new Error('Webhook body is not valid JSON.'); }\nconst timestamp = String(headers['x-lendloop-timestamp'] || '');\nconst signature = String(headers['x-lendloop-signature'] || '');\nconst secret = $env.LENDLOOP_WEBHOOK_SECRET;\n\nif (!secret || secret.length < 32) throw new Error('LENDLOOP_WEBHOOK_SECRET must contain at least 32 characters.');\nif (!/^\\d{10}$/.test(timestamp)) throw new Error('Missing or invalid signature timestamp.');\nif (Math.abs(Math.floor(Date.now() / 1000) - Number(timestamp)) > 300) {\n  throw new Error('Webhook timestamp is outside the five-minute replay window.');\n}\nconst expected = crypto.createHmac('sha256', secret)\n  .update(`${timestamp}.POST./webhook/lendloop-events.${rawBody}`)\n  .digest('hex');\nconst a = Buffer.from(expected, 'hex');\nconst b = Buffer.from(signature, 'hex');\nif (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {\n  throw new Error('Invalid LendLoop webhook signature.');\n}\nif (!body.eventId || !body.idempotencyKey || !body.recipientEmail) {\n  throw new Error('Webhook payload is missing required event fields.');\n}\nconst state = $getWorkflowStaticData('global');\nstate.processed = state.processed || {};\nif (state.processed[body.idempotencyKey] === 'sent') {\n  return [{ json: { duplicate: true, eventId: body.eventId, idempotencyKey: body.idempotencyKey } }];\n}\nreturn [{ json: { ...body, duplicate: false } }];"
       },
       "id": "6c99dec8-8ef0-469f-a162-ee7cf0cb5cee",
       "name": "Verify signature and deduplicate",
