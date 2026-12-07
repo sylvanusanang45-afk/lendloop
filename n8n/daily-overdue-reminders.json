@@ -1,0 +1,283 @@
+{
+  "name": "LendLoop — Daily overdue reminders",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "2d711b1f-dafe-4b77-b376-72dff3f4572b",
+      "name": "Daily overdue check",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst crypto = require('crypto');\n\nconst convexUrl = \"https://decisive-goldfish-390.convex.site\";\nconst path = \"/n8n/overdue\";\nconst method = \"POST\";\nconst body = \"{}\";\n\nconst secret = $env.LENDLOOP_WEBHOOK_SECRET;\n\nif (!secret || secret.length < 32) {\n  throw new Error(\"LENDLOOP_WEBHOOK_SECRET is missing or invalid.\");\n}\n\nconst timestamp = Math.floor(Date.now() / 1000).toString();\n\nconst canonical = `${timestamp}.${method}.${path}.${body}`;\n\nconst signature = crypto\n  .createHmac(\"sha256\", secret)\n  .update(canonical)\n  .digest(\"hex\");\n\nreturn [\n  {\n    json: {\n      url: `${convexUrl}${path}`,\n      body,\n      timestamp,\n      signature,\n    },\n  },\n];\n"
+      },
+      "id": "2021a62d-9f17-4e80-a82f-d7ddc9b576b5",
+      "name": "Sign overdue fetch request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$json.url}}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-lendloop-timestamp",
+              "value": "={{$json.timestamp}}"
+            },
+            {
+              "name": "x-lendloop-signature",
+              "value": "=\t{{$json.signature}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{$json.body}}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "74058b15-4422-4de9-be34-513f05c1a38c",
+      "name": "Fetch overdue loans",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        496,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "O5z3RNpatU18a27D",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const result = $input.first().json;\nreturn (result.items || []).map((loan) => ({ json: loan }));"
+      },
+      "id": "2cf2fca7-e75b-496b-b18a-19404518761d",
+      "name": "Split overdue loans",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        768,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "=sylvanusanang45@gmail.com",
+        "toEmail": "={{$json.borrowerEmail}}",
+        "subject": "=A friendly reminder: {{ $json.toolName }} is overdue",
+        "emailFormat": "text",
+        "text": "=Hi {{ $json.borrowerName }},\\n\\nA quick reminder that {{ $json.toolName }} was due back on {{ new Date($json.dueDate).toLocaleDateString() }}. Please arrange its return with the lender.\\n\\nThank you for keeping the neighbourhood sharing loop going.\\n\\n— LendLoop",
+        "options": {}
+      },
+      "id": "d4feb3bc-a7f1-46ba-9a8e-522fc7949862",
+      "name": "Send overdue reminder",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1008,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "webhookId": "e0a9c9dd-c7e2-4414-9dfe-3fa898180668",
+      "credentials": {
+        "smtp": {
+          "id": "3ADxPmoGQwQjfGdr",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const crypto = require('crypto');\n\nconst loan = $('Split overdue loans').item.json;\n\nconst convexUrl = \"https://decisive-goldfish-390.convex.site\";\nconst path = \"/n8n/reminder\";\nconst method = \"POST\";\n\nconst idempotencyKey = loan.idempotencyKey;\n\nif (!idempotencyKey) {\n  throw new Error(\"Loan idempotencyKey is missing.\");\n}\n\nconst loanId = loan.loanId || loan._id || idempotencyKey.split(\":\")[0];\nconst sentAt = Date.now();\n\nconst body = JSON.stringify({\n  loanId,\n  idempotencyKey,\n  sentAt,\n});\n\nconst secret = $env.LENDLOOP_WEBHOOK_SECRET;\n\nif (!secret || secret.length < 32) {\n  throw new Error(\"LENDLOOP_WEBHOOK_SECRET is missing or invalid.\");\n}\n\nconst timestamp = Math.floor(Date.now() / 1000).toString();\nconst canonical = `${timestamp}.${method}.${path}.${body}`;\n\nconst signature = crypto\n  .createHmac(\"sha256\", secret)\n  .update(canonical)\n  .digest(\"hex\");\n\nreturn {\n  json: {\n    url: `${convexUrl}${path}`,\n    body,\n    timestamp,\n    signature,\n  },\n};"
+      },
+      "id": "5612cdc6-6bf8-4a93-b7aa-055bb41ae205",
+      "name": "Sign reminder writeback",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1248,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$json.url}}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-lendloop-timestamp",
+              "value": "={{$json.timestamp}}"
+            },
+            {
+              "name": "x-lendloop-signature",
+              "value": "={{$json.signature}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{$json.body}}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "bbceab8f-2a06-4321-8930-c705d6551d75",
+      "name": "Record reminder in Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1488,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "O5z3RNpatU18a27D",
+          "name": "Header Auth account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Daily overdue check": {
+      "main": [
+        [
+          {
+            "node": "Sign overdue fetch request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign overdue fetch request": {
+      "main": [
+        [
+          {
+            "node": "Fetch overdue loans",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch overdue loans": {
+      "main": [
+        [
+          {
+            "node": "Split overdue loans",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split overdue loans": {
+      "main": [
+        [
+          {
+            "node": "Send overdue reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send overdue reminder": {
+      "main": [
+        [
+          {
+            "node": "Sign reminder writeback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign reminder writeback": {
+      "main": [
+        [
+          {
+            "node": "Record reminder in Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "CCfLS6FYbPhmczFh",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "230c7f0d-1600-43d2-9659-49f29096939f",
+  "meta": {
+    "instanceId": "647c5e948e3a0df78fcaed733e7c0d91da798ee10a078a35a386b84956f400d2"
+  },
+  "nodeGroups": [],
+  "id": "C0F2neiExsvWD9KU",
+  "tags": []
+}
