@@ -110,12 +110,14 @@ export default function Home() {
               >
                 Explore tools
               </a>
+
               <a
                 href="/dashboard"
-                className="hidden text-sm font-semibold text-[#ed633d] sm:block"
+                className="rounded-full bg-[#ed633d] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#d9502c] sm:bg-transparent sm:px-3 sm:py-2 sm:text-sm sm:text-[#ed633d]"
               >
                 My workspace
               </a>
+
               <UserButton />
             </Show>
           </div>
