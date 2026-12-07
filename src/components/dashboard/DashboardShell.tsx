@@ -7,14 +7,15 @@ import { usePathname } from "next/navigation";
 import { useAuth, SignInButton, UserButton } from "@clerk/nextjs";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
+import Icon from "@/components/dashboard/Icon";
 
 const navigation = [
-  { label: "Overview", href: "/dashboard", number: "01" },
-  { label: "Explore tools", href: "/dashboard/explore", number: "02" },
-  { label: "My listings", href: "/dashboard/listings", number: "03" },
-  { label: "My requests", href: "/dashboard/requests", number: "04" },
-  { label: "Incoming requests", href: "/dashboard/incoming", number: "05" },
-  { label: "My loans", href: "/dashboard/loans", number: "06" },
+  { label: "Overview", href: "/dashboard", icon: "home" },
+  { label: "Explore tools", href: "/dashboard/explore", icon: "compass" },
+  { label: "My listings", href: "/dashboard/listings", icon: "tool" },
+  { label: "My requests", href: "/dashboard/requests", icon: "send" },
+  { label: "Incoming requests", href: "/dashboard/incoming", icon: "inbox" },
+  { label: "My loans", href: "/dashboard/loans", icon: "package" },
 ];
 
 export default function DashboardShell({
@@ -128,13 +129,13 @@ function DashboardLayout({
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className={`flex shrink-0 items-center gap-3 rounded-xl px-4 py-3 text-xs font-semibold transition ${
+                className={`flex shrink-0 items-center gap-3 rounded-xl px-4 py-3 text-[13px] font-medium transition ${
                   active
                     ? "bg-[#20271f] text-white"
                     : "text-[#62695e] hover:bg-white hover:text-[#20271f]"
                 }`}
               >
-                <span className="text-[9px] opacity-60">{item.number}</span>
+                <Icon name={item.icon as "home" | "compass" | "tool" | "send" | "inbox" | "package"} size={17} />
                 {item.label}
               </Link>
             );
@@ -144,13 +145,13 @@ function DashboardLayout({
             <Link
               href="/dashboard/admin"
               aria-current={pathname.startsWith("/dashboard/admin") ? "page" : undefined}
-              className={`flex shrink-0 items-center gap-3 rounded-xl px-4 py-3 text-xs font-semibold transition ${
+              className={`flex shrink-0 items-center gap-3 rounded-xl px-4 py-3 text-[13px] font-medium transition ${
                 pathname.startsWith("/dashboard/admin")
                   ? "bg-[#ed633d] text-white"
                   : "text-[#62695e] hover:bg-white hover:text-[#20271f]"
               }`}
             >
-              <span className="text-[9px] opacity-60">07</span>
+              <Icon name="shield" size={17} />
               Admin
             </Link>
           )}
@@ -158,7 +159,7 @@ function DashboardLayout({
 
         <div className="mt-auto hidden p-6 lg:block">
           <div className="rounded-2xl bg-[#dce4d3] p-5">
-            <span className="text-xl">✳</span>
+            <Icon name="sparkles" size={21} />
             <p className="mt-3 font-serif text-xl italic leading-tight">Good things are better when shared.</p>
             <p className="mt-2 text-[10px] leading-5 text-[#62695e]">A little more sharing. A little less waste.</p>
           </div>

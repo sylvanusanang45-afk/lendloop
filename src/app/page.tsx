@@ -11,6 +11,7 @@ import {
   UserButton,
 } from "@clerk/nextjs";
 import { api } from "../../convex/_generated/api";
+import ToolImage from "@/components/dashboard/ToolImage";
 
 const categories = [
   "All tools",
@@ -23,22 +24,7 @@ const categories = [
   "Other",
 ];
 
-const categoryImages: Record<string, string> = {
-  "Power Tools":
-    "https://images.unsplash.com/photo-1504148455328-c376907d081c?w=900&q=85",
-  "Hand Tools":
-    "https://images.unsplash.com/photo-1530124566582-a618bc2615dc?w=900&q=85",
-  "Garden Tools":
-    "https://images.unsplash.com/photo-1416879595882-3373a0480b5b?w=900&q=85",
-  "Cleaning Equipment":
-    "https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=900&q=85",
-  "Kitchen Equipment":
-    "https://images.unsplash.com/photo-1556911220-bff31c812dba?w=900&q=85",
-  Electronics:
-    "https://images.unsplash.com/photo-1518770660439-4636190af475?w=900&q=85",
-  Other:
-    "https://images.unsplash.com/photo-1494438639946-1ebd1d20bf85?w=900&q=85",
-};
+
 
 const categoryNumbers: Record<string, string> = {
   "Power Tools": "01",
@@ -324,11 +310,11 @@ export default function Home() {
                 className="group overflow-hidden rounded-[1.5rem] border border-[#20271f]/10 bg-[#fbfaf6] transition duration-300 hover:-translate-y-2 hover:shadow-[0_20px_50px_rgba(32,39,31,0.10)]"
               >
                 <div className="relative h-[250px] overflow-hidden bg-[#e5e1d7]">
-                  <img
-                    src={categoryImages[tool.category] || categoryImages.Other}
-                    alt={`${tool.category} available to borrow`}
-                    className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
-                  />
+                  {tool.imageUrl ? (
+                    <img src={tool.imageUrl} alt={tool.name} loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
+                  ) : (
+                    <ToolImage name={tool.name} className="h-full w-full" />
+                  )}
                   <div className="absolute left-5 top-5 rounded-full bg-[#f5f2e9] px-4 py-2 text-[9px] font-bold uppercase tracking-[2px]">
                     {categoryNumbers[tool.category] || "08"} / {tool.category}
                   </div>

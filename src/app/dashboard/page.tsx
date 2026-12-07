@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import PageHeading from "@/components/dashboard/PageHeading";
+import ToolImage from "@/components/dashboard/ToolImage";
 
 export default function DashboardPage() {
   const profile = useQuery(api.users.getCurrent, {});
@@ -60,7 +61,7 @@ export default function DashboardPage() {
             <div className="mt-6 divide-y divide-[#20271f]/10">
               {tools.slice(0, 5).map((tool) => (
                 <div key={tool._id} className="flex items-center justify-between gap-4 py-4">
-                  <div><p className="text-sm font-semibold">{tool.name}</p><p className="mt-1 text-xs text-[#777c72]">{tool.category}</p></div>
+                  <div className="flex min-w-0 items-center gap-3"><ToolImage src={tool.imageUrl} name={tool.name} className="h-12 w-14 rounded-lg"/><div className="min-w-0"><p className="truncate text-sm font-semibold">{tool.name}</p><p className="mt-1 text-xs text-[#777c72]">{tool.category}</p></div></div>
                   <span className={`rounded-full px-3 py-1.5 text-[9px] font-bold ${tool.status === "available" ? "bg-[#dce4d3] text-[#52634d]" : "bg-[#f1eee5] text-[#777c72]"}`}>{tool.status}</span>
                 </div>
               ))}

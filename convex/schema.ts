@@ -27,6 +27,7 @@ export default defineSchema({
       v.literal("poor")
     ),
     description: v.string(),
+    imageStorageId: v.optional(v.id("_storage")),
     status: v.union(
       v.literal("available"),
       v.literal("unavailable"),

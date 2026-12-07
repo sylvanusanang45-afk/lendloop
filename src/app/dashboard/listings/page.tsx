@@ -7,6 +7,7 @@ import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import PageHeading from "@/components/dashboard/PageHeading";
 import Notice from "@/components/dashboard/Notice";
+import ToolImage from "@/components/dashboard/ToolImage";
 import { errorMessage, titleCase } from "@/lib/format";
 
 export default function ListingsPage() {
@@ -50,11 +51,10 @@ export default function ListingsPage() {
       ) : (
         <div className="mt-10 grid gap-4 lg:grid-cols-2">
           {tools.map((tool) => (
-            <article key={tool._id} className="rounded-2xl border border-[#20271f]/10 bg-[#fbfaf6] p-6">
+            <article key={tool._id} className="rounded-2xl border border-[#20271f]/10 bg-[#fbfaf6] p-5 transition hover:-translate-y-0.5 hover:shadow-md hover:shadow-[#20271f]/5"><div className="mb-5 flex items-center gap-4"><ToolImage src={tool.imageUrl} name={tool.name} className="h-20 w-24 rounded-xl" /><div className="min-w-0">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div><p className="text-[9px] font-bold uppercase tracking-[2px] text-[#ed633d]">{tool.category}</p><h2 className="mt-2 text-xl font-bold">{tool.name}</h2></div>
-                <span className={`rounded-full px-3 py-1.5 text-[9px] font-bold ${tool.status === "available" ? "bg-[#dce4d3] text-[#52634d]" : "bg-[#f1eee5] text-[#777c72]"}`}>{titleCase(tool.status)}</span>
-              </div>
+                <span className={`rounded-full px-3 py-1.5 text-[9px] font-bold ${tool.status === "available" ? "bg-[#dce4d3] text-[#52634d]" : "bg-[#f1eee5] text-[#777c72]"}`}>{titleCase(tool.status)}</span></div></div></div>
               <p className="mt-4 text-sm leading-6 text-[#62695e]">{tool.description}</p>
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#20271f]/10 pt-5">
                 <div><p className="text-[9px] uppercase tracking-[1.5px] text-[#92958b]">Condition</p><p className="mt-1 text-xs font-semibold">{titleCase(tool.condition)}</p></div>

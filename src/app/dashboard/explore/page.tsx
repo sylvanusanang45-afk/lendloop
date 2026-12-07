@@ -7,14 +7,12 @@ import type { Id } from "../../../../convex/_generated/dataModel";
 import { errorMessage, dateInputToEnd, dateInputToStart, tomorrowInputValue } from "@/lib/format";
 import PageHeading from "@/components/dashboard/PageHeading";
 import Notice from "@/components/dashboard/Notice";
+import ToolImage from "@/components/dashboard/ToolImage";
 
-type ToolOption = { _id: Id<"tools">; name: string; category: string };
+type ToolOption = { _id: Id<"tools">; name: string; category: string; imageUrl?: string | null };
 
 const categories = ["All", "Power Tools", "Hand Tools", "Garden Tools", "Cleaning Equipment", "Kitchen Equipment", "Electronics", "Other"];
-const icons: Record<string, string> = {
-  "Power Tools": "⚡", "Hand Tools": "🔨", "Garden Tools": "🌱",
-  "Cleaning Equipment": "🧹", "Kitchen Equipment": "🍳", Electronics: "🔌", Other: "🧰",
-};
+
 
 export default function ExplorePage() {
   const [category, setCategory] = useState("All");
@@ -97,12 +95,12 @@ export default function ExplorePage() {
           {filtered.map((tool) => (
             <article key={tool._id} className="group flex min-h-[260px] flex-col rounded-2xl border border-[#20271f]/10 bg-[#fbfaf6] p-6 transition duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-[#20271f]/5">
               <div className="flex items-start justify-between">
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#dce4d3] text-2xl">{icons[tool.category] || "🧰"}</span>
+                <ToolImage src={tool.imageUrl} name={tool.name} className="h-24 w-28 rounded-xl" />
                 <span className="rounded-full bg-[#dce4d3] px-3 py-1.5 text-[9px] font-bold text-[#52634d]">Available</span>
               </div>
               <div className="mt-8">
                 <p className="text-[9px] font-bold uppercase tracking-[1.8px] text-[#ed633d]">{tool.category}</p>
-                <h2 className="mt-2 text-xl font-bold tracking-tight">{tool.name}</h2>
+                <h2 className="mt-2 text-lg font-semibold tracking-tight">{tool.name}</h2>
               </div>
               <div className="mt-auto border-t border-[#20271f]/10 pt-5">
                 <p className="text-[10px] leading-5 text-[#92958b]">A neighbour has made this tool available to borrow.</p>
@@ -120,6 +118,7 @@ export default function ExplorePage() {
               <div><p className="text-[9px] font-bold uppercase tracking-[2px] text-[#ed633d]">Borrowing request</p><h2 id="borrow-title" className="mt-2 font-serif text-3xl italic">{selected.name}</h2><p className="mt-1 text-xs text-[#777c72]">{selected.category}</p></div>
               <button onClick={() => setSelected(null)} aria-label="Close request form" className="rounded-full bg-[#f1eee5] px-3 py-2 text-sm">✕</button>
             </div>
+            <div className="mt-5"><ToolImage src={selected.imageUrl} name={selected.name} className="h-40 w-full rounded-2xl" /></div>
             <form onSubmit={submitRequest} className="mt-7 space-y-5">
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="block text-xs font-semibold">Borrow from

@@ -58,11 +58,12 @@ export const listAvailable = query({
           .withIndex("by_status", (q) => q.eq("status", "available"))
           .take(100);
 
-    return tools.map((tool) => ({
+    return Promise.all(tools.map(async (tool) => ({
       _id: tool._id,
       name: tool.name,
       category: tool.category,
-    }));
+      imageUrl: tool.imageStorageId ? await ctx.storage.getUrl(tool.imageStorageId) : null,
+    })));
   },
 });
 
@@ -72,10 +73,14 @@ export const listMine = query({
   handler: async (ctx) => {
     const user = await requireUser(ctx);
 
-    return await ctx.db
+    const tools = await ctx.db
       .query("tools")
       .withIndex("by_owner", (q) => q.eq("ownerId", user._id))
       .take(100);
+    return Promise.all(tools.map(async (tool) => ({
+      ...tool,
+      imageUrl: tool.imageStorageId ? await ctx.storage.getUrl(tool.imageStorageId) : null,
+    })));
   },
 });
 
@@ -88,7 +93,15 @@ export const getMineById = query({
     if (!tool || tool.ownerId !== user._id || tool.status === "removed") {
       return null;
     }
-    return tool;
+    return { ...tool, imageUrl: tool.imageStorageId ? await ctx.storage.getUrl(tool.imageStorageId) : null };
+  },
+});
+
+export const generateUploadUrl = mutation({
+  args: {},
+  handler: async (ctx) => {
+    await requireUser(ctx);
+    return await ctx.storage.generateUploadUrl();
   },
 });
 
@@ -99,6 +112,7 @@ export const create = mutation({
     category: toolCategory,
     condition: toolCondition,
     description: v.string(),
+    imageStorageId: v.optional(v.id("_storage")),
   },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
@@ -113,6 +127,7 @@ export const create = mutation({
       category: args.category,
       condition: args.condition,
       description: args.description.trim(),
+      ...(args.imageStorageId ? { imageStorageId: args.imageStorageId } : {}),
       status: "available",
       createdAt: now,
       updatedAt: now,
@@ -139,6 +154,7 @@ export const update = mutation({
     category: toolCategory,
     condition: toolCondition,
     description: v.string(),
+    imageStorageId: v.optional(v.id("_storage")),
   },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
@@ -161,6 +177,7 @@ export const update = mutation({
       category: args.category,
       condition: args.condition,
       description: args.description.trim(),
+      ...(args.imageStorageId ? { imageStorageId: args.imageStorageId } : {}),
       updatedAt: now,
     });
 

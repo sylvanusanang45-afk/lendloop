@@ -8,6 +8,9 @@ import { api } from "../../../../../convex/_generated/api";
 import PageHeading from "@/components/dashboard/PageHeading";
 import Notice from "@/components/dashboard/Notice";
 import { errorMessage } from "@/lib/format";
+import ToolImage from "@/components/dashboard/ToolImage";
+import Icon from "@/components/dashboard/Icon";
+import type { Id } from "../../../../../convex/_generated/dataModel";
 
 const categories = ["Power Tools", "Hand Tools", "Garden Tools", "Cleaning Equipment", "Kitchen Equipment", "Electronics", "Other"] as const;
 const conditions = [
@@ -20,10 +23,13 @@ const conditions = [
 export default function NewListingPage() {
   const router = useRouter();
   const createTool = useMutation(api.tools.create);
+  const generateUploadUrl = useMutation(api.tools.generateUploadUrl);
   const [name, setName] = useState("");
   const [category, setCategory] = useState<(typeof categories)[number]>("Hand Tools");
   const [condition, setCondition] = useState<(typeof conditions)[number]["value"]>("good");
   const [description, setDescription] = useState("");
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -32,7 +38,16 @@ export default function NewListingPage() {
     setError("");
     setSaving(true);
     try {
-      await createTool({ name, category, condition, description });
+      if (!photo) throw new Error("Please add a clear photo of the actual tool before publishing.");
+      let imageStorageId;
+      if (photo) {
+        const uploadUrl = await generateUploadUrl();
+        const uploadResponse = await fetch(uploadUrl, { method: "POST", headers: { "Content-Type": photo.type }, body: photo });
+        if (!uploadResponse.ok) throw new Error("The photo could not be uploaded. Please try again.");
+        const result = await uploadResponse.json() as { storageId: string };
+        imageStorageId = result.storageId;
+      }
+      await createTool({ name, category, condition, description, ...(imageStorageId ? { imageStorageId: imageStorageId as Id<"_storage"> } : {}) });
       router.push("/dashboard/listings");
     } catch (err) {
       setError(errorMessage(err, "We couldn't save your listing."));
@@ -49,6 +64,7 @@ export default function NewListingPage() {
         <form onSubmit={submit} className="rounded-2xl border border-[#20271f]/10 bg-[#fbfaf6] p-6 md:p-8">
           {error && <div className="mb-6"><Notice>{error}</Notice></div>}
           <div className="space-y-6">
+            <div><p className="text-xs font-semibold">A photo of your actual tool <span className="text-[#ed633d]">*</span></p><p className="mt-1 text-[10px] text-[#92958b]">Add a clear photo so neighbours know exactly what they are borrowing.</p><label className="mt-3 flex cursor-pointer items-center gap-4 rounded-xl border border-dashed border-[#20271f]/20 bg-white p-3 transition hover:border-[#ed633d]/60">{photoPreview ? <ToolImage src={photoPreview} name={name || "Tool preview"} className="h-20 w-24 rounded-lg" /> : <div className="flex h-20 w-24 items-center justify-center rounded-lg bg-[#f1eee5] text-[#777c72]"><Icon name="image" size={26}/></div>}<span className="min-w-0"><span className="block text-xs font-semibold">{photo ? photo.name : "Choose a tool photo"}</span><span className="mt-1 block text-[10px] text-[#92958b]">JPG, PNG or WebP · up to 5 MB</span></span><input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; if (!file) return; if (file.size > 5 * 1024 * 1024) { setError("Choose an image smaller than 5 MB."); return; } setPhoto(file); setPhotoPreview(URL.createObjectURL(file)); setError(""); }} /></label></div>
             <label className="block text-xs font-semibold">Tool name
               <input required minLength={2} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Cordless drill" className="mt-2 block w-full rounded-xl border border-[#20271f]/15 bg-white px-4 py-3.5 text-sm outline-none focus:border-[#ed633d]" />
               <span className="mt-1 block text-[10px] font-normal text-[#92958b]">Give it a name neighbours will recognise.</span>
